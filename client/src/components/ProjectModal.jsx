@@ -2,29 +2,46 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { PROJECT_STATUSES } from '../constants/taskOptions.js';
 
-export function ProjectModal({ isOpen, onClose, onSubmit, isSubmitting, error }) {
+export function ProjectModal({
+  isOpen,
+  onClose,
+  onSubmit,
+  initialProject,
+  isSubmitting,
+  error
+}) {
+  const isEditing = Boolean(initialProject);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [status, setStatus] = useState('Active');
 
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    if (initialProject) {
+      setName(initialProject.name || '');
+      setCode(initialProject.code || '');
+      setStatus(initialProject.status || 'Active');
+    } else {
       setName('');
       setCode('');
       setStatus('Active');
     }
-  }, [isOpen]);
+  }, [isOpen, initialProject]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!name.trim() || !code.trim()) return;
-    onSubmit({
+    if (!name.trim() || (!isEditing && !code.trim())) return;
+
+    const payload = {
       name: name.trim(),
-      code: code.trim().toUpperCase(),
       status
-    });
+    };
+    if (!isEditing) {
+      payload.code = code.trim().toUpperCase();
+    }
+    onSubmit(payload);
   };
 
   return (
@@ -32,7 +49,7 @@ export function ProjectModal({ isOpen, onClose, onSubmit, isSubmitting, error })
       <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">
-            Create New Project
+            {isEditing ? `Edit Project ${initialProject.code}` : 'Create New Project'}
           </h2>
           <button
             type="button"
@@ -81,13 +98,14 @@ export function ProjectModal({ isOpen, onClose, onSubmit, isSubmitting, error })
                 id="project-code"
                 type="text"
                 required
+                disabled={isEditing}
                 maxLength={10}
                 value={code}
                 onChange={(e) =>
                   setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
                 }
                 placeholder="e.g., CPR"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase text-slate-900 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase text-slate-900 focus:border-blue-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
               />
               <p className="mt-1 text-[11px] text-slate-400">
                 Used for keys like {code || 'CPR'}-1
@@ -126,10 +144,16 @@ export function ProjectModal({ isOpen, onClose, onSubmit, isSubmitting, error })
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || !name.trim() || !code.trim()}
+              disabled={
+                isSubmitting || !name.trim() || (!isEditing && !code.trim())
+              }
               className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isSubmitting ? 'Creating...' : 'Create Project'}
+              {isSubmitting
+                ? 'Saving...'
+                : isEditing
+                  ? 'Save Changes'
+                  : 'Create Project'}
             </button>
           </div>
         </form>

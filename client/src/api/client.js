@@ -76,6 +76,13 @@ export function createProject(payload) {
   });
 }
 
+export function updateProject(id, payload) {
+  return request(`/api/projects/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload)
+  });
+}
+
 export function addProjectAttachment(projectId, payload) {
   return request(`/api/projects/${projectId}/attachments`, {
     method: 'POST',

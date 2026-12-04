@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Pencil } from 'lucide-react';
 import {
   useMutation,
   useQuery,
@@ -15,6 +16,7 @@ import {
   fetchDevelopers,
   fetchProjects,
   fetchTasks,
+  updateProject,
   updateTask,
   updateUserRole,
   updateUserStatus
@@ -29,6 +31,7 @@ import { ProjectSidebar } from '../components/ProjectSidebar.jsx';
 import { TaskModal } from '../components/TaskModal.jsx';
 import { TaskTable } from '../components/TaskTable.jsx';
 import { TopBar } from '../components/TopBar.jsx';
+import { PROJECT_STATUSES, PROJECT_STATUS_META } from '../constants/taskOptions.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUpdatedTaskHighlights } from '../hooks/useUpdatedTaskHighlights.js';
 import { exportTasksToCsv } from '../utils/csvExport.js';
@@ -52,6 +55,7 @@ export function DashboardPage() {
   const [statusFilter, setStatusFilter] = useState('All');
 
   const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState(null);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
   const [modalError, setModalError] = useState('');
@@ -151,7 +155,21 @@ export function DashboardPage() {
     onSuccess: (created) => {
       setModalError('');
       setProjectModalOpen(false);
+      setEditingProject(null);
       setSelectedProjectId(created._id);
+      invalidateDashboard();
+    },
+    onError: (err) => {
+      setModalError(err.message);
+    }
+  });
+
+  const updateProjectMutation = useMutation({
+    mutationFn: ({ id, payload }) => updateProject(id, payload),
+    onSuccess: () => {
+      setModalError('');
+      setProjectModalOpen(false);
+      setEditingProject(null);
       invalidateDashboard();
     },
     onError: (err) => {
@@ -258,6 +276,22 @@ export function DashboardPage() {
     }
   };
 
+  const handleProjectSubmit = (payload) => {
+    if (editingProject) {
+      updateProjectMutation.mutate({ id: editingProject._id, payload });
+    } else {
+      createProjectMutation.mutate(payload);
+    }
+  };
+
+  const handleProjectStatusChange = (projectId, nextStatus) => {
+    if (!isDeveloper) return;
+    updateProjectMutation.mutate({
+      id: projectId,
+      payload: { status: nextStatus }
+    });
+  };
+
   const lastSyncedAt = Math.max(
     projectsQuery.dataUpdatedAt || 0,
     tasksQuery.dataUpdatedAt || 0,
@@ -285,6 +319,7 @@ export function DashboardPage() {
         isFetching={isFetching}
         onOpenNewProject={() => {
           setModalError('');
+          setEditingProject(null);
           setProjectModalOpen(true);
         }}
         onOpenNewTask={() => {
@@ -315,10 +350,16 @@ export function DashboardPage() {
             onSelectProject={setSelectedProjectId}
             totalTaskCount={totalProjectTasks}
             showDeveloperBadge={isManagerOrAdmin}
+            isDeveloper={isDeveloper}
+            onEditProject={(project) => {
+              setModalError('');
+              setEditingProject(project);
+              setProjectModalOpen(true);
+            }}
           />
 
           <div className="min-w-0 flex-1 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold tracking-tight text-slate-900">
                   {selectedProject
@@ -333,6 +374,53 @@ export function DashboardPage() {
                     : 'Read-only live monitoring across all developers. Updated items pulse blue automatically.'}
                 </p>
               </div>
+
+              {selectedProject && (
+                <div className="flex items-center gap-2">
+                  {isDeveloper ? (
+                    <>
+                      <select
+                        aria-label="Project Status"
+                        value={selectedProject.status}
+                        onChange={(e) =>
+                          handleProjectStatusChange(selectedProject._id, e.target.value)
+                        }
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold focus:outline-none ${
+                          PROJECT_STATUS_META[selectedProject.status] ||
+                          PROJECT_STATUS_META.Active
+                        }`}
+                      >
+                        {PROJECT_STATUSES.map((statusOption) => (
+                          <option key={statusOption} value={statusOption}>
+                            {statusOption}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalError('');
+                          setEditingProject(selectedProject);
+                          setProjectModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-xs hover:bg-slate-50"
+                      >
+                        <Pencil className="h-3.5 w-3.5 text-slate-500" />
+                        Edit Project
+                      </button>
+                    </>
+                  ) : (
+                    <span
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                        PROJECT_STATUS_META[selectedProject.status] ||
+                        PROJECT_STATUS_META.Active
+                      }`}
+                    >
+                      {selectedProject.status}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {hasError && (
@@ -427,9 +515,15 @@ export function DashboardPage() {
         <>
           <ProjectModal
             isOpen={projectModalOpen}
-            onClose={() => setProjectModalOpen(false)}
-            onSubmit={(payload) => createProjectMutation.mutate(payload)}
-            isSubmitting={createProjectMutation.isPending}
+            onClose={() => {
+              setProjectModalOpen(false);
+              setEditingProject(null);
+            }}
+            onSubmit={handleProjectSubmit}
+            initialProject={editingProject}
+            isSubmitting={
+              createProjectMutation.isPending || updateProjectMutation.isPending
+            }
             error={modalError}
           />
 

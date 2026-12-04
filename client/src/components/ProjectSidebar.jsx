@@ -1,4 +1,4 @@
-import { AlertTriangle, FolderKanban, Layers, User } from 'lucide-react';
+import { AlertTriangle, FolderKanban, Layers, Pencil, User } from 'lucide-react';
 import { PROJECT_STATUS_META } from '../constants/taskOptions.js';
 
 export function ProjectSidebar({
@@ -6,7 +6,9 @@ export function ProjectSidebar({
   selectedProjectId,
   onSelectProject,
   totalTaskCount,
-  showDeveloperBadge
+  showDeveloperBadge,
+  isDeveloper,
+  onEditProject
 }) {
   return (
     <aside className="hidden w-64 shrink-0 lg:block">
@@ -59,17 +61,24 @@ export function ProjectSidebar({
               PROJECT_STATUS_META[project.status] || PROJECT_STATUS_META.Active;
 
             return (
-              <button
+              <div
                 key={project._id}
-                type="button"
                 onClick={() => onSelectProject(project._id)}
-                className={`group flex w-full flex-col gap-1.5 rounded-lg px-2.5 py-2 text-left transition ${
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectProject(project._id);
+                  }
+                }}
+                className={`group flex w-full cursor-pointer flex-col gap-1.5 rounded-lg px-2.5 py-2 text-left transition ${
                   isSelected
                     ? 'bg-blue-50 text-blue-700'
                     : 'text-slate-700 hover:bg-slate-50'
                 }`}
               >
-                <div className="flex w-full items-center justify-between gap-2">
+                <div className="flex w-full items-center justify-between gap-1.5">
                   <span className="flex min-w-0 items-center gap-2">
                     <FolderKanban
                       className={`h-4 w-4 shrink-0 ${
@@ -82,15 +91,32 @@ export function ProjectSidebar({
                       {project.name}
                     </span>
                   </span>
-                  <span
-                    className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-wide ${
-                      isSelected
-                        ? 'bg-blue-100 text-blue-800'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {project.code}
-                  </span>
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    {isDeveloper && onEditProject && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditProject(project);
+                        }}
+                        title={`Edit ${project.name}`}
+                        aria-label={`Edit ${project.name}`}
+                        className="rounded p-1 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-white hover:text-slate-700"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                    )}
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-wide ${
+                        isSelected
+                          ? 'bg-blue-100 text-blue-800'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {project.code}
+                    </span>
+                  </div>
                 </div>
 
                 {showDeveloperBadge && project.createdByName && (
@@ -118,7 +144,7 @@ export function ProjectSidebar({
                     <span className="tabular-nums">{project.taskCount} tasks</span>
                   </div>
                 </div>
-              </button>
+              </div>
             );
           })}
         </nav>

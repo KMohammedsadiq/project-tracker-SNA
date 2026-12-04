@@ -550,6 +550,87 @@ export async function createProject({ name, code, status = 'Active' }, user) {
   return { ...project, taskCount: 0, blockedCount: 0 };
 }
 
+export async function updateProject(id, updates, user) {
+  const allowedUpdates = {};
+  if (updates.name !== undefined) {
+    const cleanName = String(updates.name).trim();
+    if (!cleanName) {
+      const err = new Error('Project name cannot be empty');
+      err.statusCode = 400;
+      throw err;
+    }
+    allowedUpdates.name = cleanName;
+  }
+  if (updates.status !== undefined) {
+    if (!['Active', 'On Hold', 'Completed'].includes(updates.status)) {
+      const err = new Error('Invalid project status');
+      err.statusCode = 400;
+      throw err;
+    }
+    allowedUpdates.status = updates.status;
+  }
+
+  if (isMongoMode()) {
+    const project = await Project.findById(id);
+    if (!project) {
+      const err = new Error('Project not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (String(project.createdBy) !== String(user.userId)) {
+      const err = new Error('You can only edit your own projects');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    Object.assign(project, allowedUpdates);
+    await project.save();
+
+    if (allowedUpdates.name) {
+      await Task.updateMany(
+        { projectId: project._id },
+        { $set: { projectName: allowedUpdates.name } }
+      );
+    }
+
+    const tasks = await Task.find({ projectId: project._id }).lean();
+    return {
+      ...normalizeId(project),
+      taskCount: tasks.length,
+      blockedCount: tasks.filter((t) => t.status === 'Blocked').length
+    };
+  }
+
+  const project = memoryStore.projects.find((p) => p._id === String(id));
+  if (!project) {
+    const err = new Error('Project not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (project.createdBy !== String(user.userId)) {
+    const err = new Error('You can only edit your own projects');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  Object.assign(project, allowedUpdates, { updatedAt: new Date().toISOString() });
+
+  if (allowedUpdates.name) {
+    memoryStore.tasks.forEach((t) => {
+      if (t.projectId === project._id) {
+        t.projectName = allowedUpdates.name;
+      }
+    });
+  }
+
+  const projectTasks = memoryStore.tasks.filter((t) => t.projectId === project._id);
+  return {
+    ...normalizeId(project),
+    taskCount: projectTasks.length,
+    blockedCount: projectTasks.filter((t) => t.status === 'Blocked').length
+  };
+}
+
 export async function addProjectAttachment(projectId, user, attachmentData) {
   const { fileName, fileUrl, publicId, fileType, fileSize } = attachmentData || {};
   if (!fileName || !fileUrl || !publicId || !fileType) {

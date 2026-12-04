@@ -4,7 +4,8 @@ import {
   addProjectAttachment,
   createProject,
   deleteProjectAttachment,
-  listProjects
+  listProjects,
+  updateProject
 } from '../store/dataStore.js';
 
 const router = Router();
@@ -27,6 +28,15 @@ router.post('/', requireRole('developer'), async (req, res, next) => {
   try {
     const project = await createProject(req.body, req.user);
     res.status(201).json(project);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/:id', requireRole('developer'), async (req, res, next) => {
+  try {
+    const project = await updateProject(req.params.id, req.body, req.user);
+    res.json(project);
   } catch (error) {
     next(error);
   }
