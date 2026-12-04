@@ -1,4 +1,4 @@
-import { AlertOctagon, Pencil, Trash2, User } from 'lucide-react';
+import { AlertOctagon, ExternalLink, Pencil, StickyNote, Trash2, User } from 'lucide-react';
 import {
   PRIORITY_META,
   STATUS_META,
@@ -91,6 +91,29 @@ export function TaskTable({
                         <span>
                           {task.blockerNote || 'Blocked — awaiting resolution details'}
                         </span>
+                      </div>
+                    )}
+                    {task.notes && (
+                      <div className="mt-1.5 flex items-start gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">
+                        <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <span className="whitespace-pre-wrap">{task.notes}</span>
+                      </div>
+                    )}
+                    {Array.isArray(task.links) && task.links.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {task.links.map((link, idx) => (
+                          <a
+                            key={link._id || `${link.url}-${idx}`}
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={link.url}
+                            className="inline-flex max-w-xs items-center gap-1 rounded-md border border-blue-200 bg-blue-50/70 px-2 py-0.5 text-[11px] font-medium text-blue-700 hover:bg-blue-100"
+                          >
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{link.label || link.url}</span>
+                          </a>
+                        ))}
                       </div>
                     )}
                   </td>

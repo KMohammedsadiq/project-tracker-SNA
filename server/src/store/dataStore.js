@@ -32,6 +32,12 @@ function normalizeId(doc) {
       uploadedBy: att.uploadedBy ? String(att.uploadedBy) : undefined
     }));
   }
+  if (Array.isArray(plain.links)) {
+    plain.links = plain.links.map((lnk) => ({
+      ...lnk,
+      ...(lnk._id ? { _id: String(lnk._id) } : {})
+    }));
+  }
   return plain;
 }
 
@@ -770,6 +776,7 @@ export async function listTasks({ user, developerId, projectId, status, priority
         { key: regex },
         { title: regex },
         { blockerNote: regex },
+        { notes: regex },
         { projectName: regex },
         { projectCode: regex },
         { createdByName: regex }
@@ -801,6 +808,7 @@ export async function listTasks({ user, developerId, projectId, status, priority
         t.key.toLowerCase().includes(term) ||
         t.title.toLowerCase().includes(term) ||
         (t.blockerNote || '').toLowerCase().includes(term) ||
+        (t.notes || '').toLowerCase().includes(term) ||
         t.projectName.toLowerCase().includes(term) ||
         t.projectCode.toLowerCase().includes(term) ||
         (t.createdByName || '').toLowerCase().includes(term)
@@ -809,6 +817,23 @@ export async function listTasks({ user, developerId, projectId, status, priority
 
   filtered.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
   return filtered;
+}
+
+function sanitizeLinksInput(links, useMongoId = true) {
+  if (!Array.isArray(links)) return [];
+  const cleaned = [];
+  for (const item of links) {
+    const rawUrl = String(item?.url || '').trim();
+    if (!rawUrl) continue;
+    const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+    const rawLabel = String(item?.label || '').trim();
+    cleaned.push({
+      ...(useMongoId ? {} : { _id: crypto.randomUUID() }),
+      label: rawLabel,
+      url: normalizedUrl
+    });
+  }
+  return cleaned;
 }
 
 function sanitizeAttachmentInput(att, user, useMongoId = true) {
@@ -833,6 +858,8 @@ export async function createTask(
     status = 'To Do',
     priority = 'Medium',
     blockerNote = '',
+    notes = '',
+    links = [],
     dueDate = '',
     attachments = []
   },
@@ -875,6 +902,7 @@ export async function createTask(
           .filter((a) => a?.fileName && a?.fileUrl && a?.publicId && a?.fileType)
           .map((a) => sanitizeAttachmentInput(a, user, true))
       : [];
+    const validLinks = sanitizeLinksInput(links, true);
 
     const created = await Task.create({
       key: `${project.code}-${project.taskCounter}`,
@@ -887,6 +915,8 @@ export async function createTask(
       status: ['To Do', 'In Progress', 'Blocked', 'Done'].includes(status) ? status : 'To Do',
       priority: ['High', 'Medium', 'Low'].includes(priority) ? priority : 'Medium',
       blockerNote: String(blockerNote || '').trim(),
+      notes: String(notes || '').trim(),
+      links: validLinks,
       dueDate: String(dueDate || ''),
       attachments: validAttachments
     });
@@ -917,6 +947,7 @@ export async function createTask(
         .filter((a) => a?.fileName && a?.fileUrl && a?.publicId && a?.fileType)
         .map((a) => sanitizeAttachmentInput(a, user, false))
     : [];
+  const validMemoryLinks = sanitizeLinksInput(links, false);
 
   const now = new Date().toISOString();
   const task = {
@@ -931,6 +962,8 @@ export async function createTask(
     status: ['To Do', 'In Progress', 'Blocked', 'Done'].includes(status) ? status : 'To Do',
     priority: ['High', 'Medium', 'Low'].includes(priority) ? priority : 'Medium',
     blockerNote: String(blockerNote || '').trim(),
+    notes: String(notes || '').trim(),
+    links: validMemoryLinks,
     dueDate: String(dueDate || ''),
     attachments: validMemoryAttachments,
     createdAt: now,
@@ -969,6 +1002,12 @@ export async function updateTask(id, updates, user) {
   }
   if (updates.blockerNote !== undefined) {
     allowedUpdates.blockerNote = String(updates.blockerNote).trim();
+  }
+  if (updates.notes !== undefined) {
+    allowedUpdates.notes = String(updates.notes).trim();
+  }
+  if (updates.links !== undefined) {
+    allowedUpdates.links = sanitizeLinksInput(updates.links, isMongoMode());
   }
   if (updates.dueDate !== undefined) {
     allowedUpdates.dueDate = String(updates.dueDate);

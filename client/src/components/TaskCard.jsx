@@ -2,8 +2,10 @@ import {
   AlertOctagon,
   Calendar,
   Clock,
+  ExternalLink,
   GripVertical,
   Pencil,
+  StickyNote,
   Trash2,
   User
 } from 'lucide-react';
@@ -116,6 +118,32 @@ export function TaskCard({
           <span className="leading-relaxed">
             {task.blockerNote || 'Blocked — awaiting resolution details'}
           </span>
+        </div>
+      )}
+
+      {task.notes && (
+        <div className="mt-2.5 flex items-start gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">
+          <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+          <p className="whitespace-pre-wrap leading-relaxed">{task.notes}</p>
+        </div>
+      )}
+
+      {Array.isArray(task.links) && task.links.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {task.links.map((link, idx) => (
+            <a
+              key={link._id || `${link.url}-${idx}`}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              title={link.url}
+              className="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200 bg-blue-50/70 px-2 py-0.5 text-[11px] font-medium text-blue-700 transition hover:bg-blue-100"
+            >
+              <ExternalLink className="h-3 w-3 shrink-0" />
+              <span className="truncate">{link.label || link.url}</span>
+            </a>
+          ))}
         </div>
       )}
 

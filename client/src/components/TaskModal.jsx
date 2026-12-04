@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertOctagon,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
+  Link2,
   Paperclip,
+  Plus,
   Presentation,
+  StickyNote,
   Trash2,
   X
 } from 'lucide-react';
@@ -34,6 +38,10 @@ export function TaskModal({
   const [status, setStatus] = useState('To Do');
   const [priority, setPriority] = useState('Medium');
   const [blockerNote, setBlockerNote] = useState('');
+  const [notes, setNotes] = useState('');
+  const [links, setLinks] = useState([]);
+  const [draftLinkLabel, setDraftLinkLabel] = useState('');
+  const [draftLinkUrl, setDraftLinkUrl] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [pendingAttachments, setPendingAttachments] = useState([]);
   const [uploadProgress, setUploadProgress] = useState(null);
@@ -43,12 +51,23 @@ export function TaskModal({
     if (!isOpen) return;
     setUploadProgress(null);
     setUploadError('');
+    setDraftLinkLabel('');
+    setDraftLinkUrl('');
     if (initialTask) {
       setTitle(initialTask.title || '');
       setProjectName(initialTask.projectName || '');
       setStatus(initialTask.status || 'To Do');
       setPriority(initialTask.priority || 'Medium');
       setBlockerNote(initialTask.blockerNote || '');
+      setNotes(initialTask.notes || '');
+      setLinks(
+        Array.isArray(initialTask.links)
+          ? initialTask.links.map((item) => ({
+              label: item.label || '',
+              url: item.url || ''
+            }))
+          : []
+      );
       setDueDate(initialTask.dueDate || '');
       setPendingAttachments([]);
     } else {
@@ -57,12 +76,31 @@ export function TaskModal({
       setStatus('To Do');
       setPriority('Medium');
       setBlockerNote('');
+      setNotes('');
+      setLinks([]);
       setDueDate('');
       setPendingAttachments([]);
     }
   }, [isOpen, initialTask, defaultProjectName]);
 
   if (!isOpen) return null;
+
+  const normalizeLinkUrl = (raw) => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return '';
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  };
+
+  const handleAddLink = () => {
+    const normalizedUrl = normalizeLinkUrl(draftLinkUrl);
+    if (!normalizedUrl) return;
+    setLinks((prev) => [
+      ...prev,
+      { label: draftLinkLabel.trim(), url: normalizedUrl }
+    ]);
+    setDraftLinkLabel('');
+    setDraftLinkUrl('');
+  };
 
   const handlePendingFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -87,12 +125,20 @@ export function TaskModal({
     e.preventDefault();
     if (!title.trim() || !projectName.trim()) return;
 
+    const finalLinks = [...links];
+    const pendingUrl = normalizeLinkUrl(draftLinkUrl);
+    if (pendingUrl) {
+      finalLinks.push({ label: draftLinkLabel.trim(), url: pendingUrl });
+    }
+
     const payload = {
       title: title.trim(),
       projectName: projectName.trim(),
       status,
       priority,
       blockerNote: blockerNote.trim(),
+      notes: notes.trim(),
+      links: finalLinks,
       dueDate
     };
     if (!isEditing && pendingAttachments.length > 0) {
@@ -255,6 +301,99 @@ export function TaskModal({
               placeholder="Describe what is blocking progress or external dependency..."
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
             />
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+            <label
+              htmlFor="task-notes"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+            >
+              <StickyNote className="h-3.5 w-3.5 text-slate-500" />
+              Notes (Optional)
+            </label>
+            <textarea
+              id="task-notes"
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Add extra implementation notes, context, or reminders..."
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                <Link2 className="h-3.5 w-3.5 text-slate-500" />
+                Links (Optional)
+              </span>
+              <span className="text-[11px] text-slate-400">Docs, PRs, Figma, etc.</span>
+            </div>
+
+            {links.length > 0 && (
+              <div className="space-y-1.5">
+                {links.map((item, idx) => (
+                  <div
+                    key={`${item.url}-${idx}`}
+                    className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex min-w-0 items-center gap-1.5 font-medium text-blue-600 hover:underline"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {item.label ? `${item.label} (${item.url})` : item.url}
+                      </span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLinks((prev) => prev.filter((_, linkIdx) => linkIdx !== idx))
+                      }
+                      aria-label={`Remove link ${item.label || item.url}`}
+                      className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+              <input
+                type="text"
+                value={draftLinkLabel}
+                onChange={(e) => setDraftLinkLabel(e.target.value)}
+                placeholder="Label (optional)"
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={draftLinkUrl}
+                onChange={(e) => setDraftLinkUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddLink();
+                  }
+                }}
+                placeholder="https://example.com/..."
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleAddLink}
+                disabled={!draftLinkUrl.trim()}
+                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add
+              </button>
+            </div>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">

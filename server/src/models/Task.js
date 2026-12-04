@@ -43,6 +43,22 @@ const taskAttachmentSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const taskLinkSchema = new mongoose.Schema(
+  {
+    label: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    url: {
+      type: String,
+      required: true,
+      trim: true
+    }
+  },
+  { _id: true }
+);
+
 const taskSchema = new mongoose.Schema(
   {
     key: {
@@ -94,6 +110,15 @@ const taskSchema = new mongoose.Schema(
       type: String,
       default: '',
       trim: true
+    },
+    notes: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    links: {
+      type: [taskLinkSchema],
+      default: []
     },
     dueDate: {
       type: String,

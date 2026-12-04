@@ -16,6 +16,8 @@ export function exportTasksToCsv(tasks, projectLabel = 'all-projects') {
     'Status',
     'Priority',
     'Blocker Note',
+    'Notes',
+    'Links',
     'Due Date',
     'Last Updated'
   ];
@@ -29,6 +31,12 @@ export function exportTasksToCsv(tasks, projectLabel = 'all-projects') {
     task.status,
     task.priority,
     task.blockerNote || '',
+    task.notes || '',
+    Array.isArray(task.links)
+      ? task.links
+          .map((l) => (l.label ? `${l.label}: ${l.url}` : l.url))
+          .join(' | ')
+      : '',
     task.dueDate || '',
     task.updatedAt ? new Date(task.updatedAt).toISOString() : ''
   ]);
