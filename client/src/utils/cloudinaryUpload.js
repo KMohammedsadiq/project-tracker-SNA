@@ -1,6 +1,6 @@
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_EXTENSIONS = new Set(['pdf', 'xlsx', 'xls', 'csv']);
-const RAW_EXTENSIONS = new Set(['xlsx', 'xls', 'csv']);
+const ALLOWED_EXTENSIONS = new Set(['pdf', 'xlsx', 'xls', 'csv', 'ppt', 'pptx']);
+const RAW_EXTENSIONS = new Set(['xlsx', 'xls', 'csv', 'ppt', 'pptx']);
 
 export function getFileExtension(fileName) {
   const parts = String(fileName || '').toLowerCase().split('.');
@@ -13,7 +13,7 @@ export function validateAttachmentFile(file) {
   }
   const ext = getFileExtension(file.name);
   if (!ALLOWED_EXTENSIONS.has(ext)) {
-    throw new Error('Only .pdf, .xlsx, .xls, and .csv files are supported');
+    throw new Error('Only .pdf, .xlsx, .xls, .csv, .ppt, and .pptx files are supported');
   }
   if (file.size > MAX_FILE_SIZE_BYTES) {
     throw new Error('File exceeds the 10 MB maximum size limit');

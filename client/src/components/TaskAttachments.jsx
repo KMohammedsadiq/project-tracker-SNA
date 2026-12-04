@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   FileText,
   Paperclip,
+  Presentation,
   Trash2
 } from 'lucide-react';
 import { uploadToCloudinary } from '../utils/cloudinaryUpload.js';
@@ -65,7 +66,9 @@ export function TaskAttachments({
       {attachments.length > 0 && (
         <div className="space-y-1">
           {attachments.map((att) => {
-            const isPdf = String(att.fileType || '').toLowerCase() === 'pdf';
+            const ext = String(att.fileType || '').toLowerCase();
+            const isPdf = ext === 'pdf';
+            const isPpt = ext === 'ppt' || ext === 'pptx';
             return (
               <div
                 key={att._id}
@@ -74,6 +77,8 @@ export function TaskAttachments({
                 <div className="flex min-w-0 items-center gap-1.5">
                   {isPdf ? (
                     <FileText className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                  ) : isPpt ? (
+                    <Presentation className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                   ) : (
                     <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                   )}
@@ -151,7 +156,7 @@ export function TaskAttachments({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pdf,.xlsx,.xls,.csv"
+            accept=".pdf,.xlsx,.xls,.csv,.ppt,.pptx"
             onChange={handleFileChange}
             className="hidden"
           />
@@ -162,7 +167,7 @@ export function TaskAttachments({
             className="inline-flex items-center gap-1 rounded border border-dashed border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 transition hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"
           >
             <Paperclip className="h-3 w-3" />
-            {uploadProgress !== null ? `Uploading ${uploadProgress}%` : 'Attach PDF / Excel'}
+            {uploadProgress !== null ? `Uploading ${uploadProgress}%` : 'Attach PDF / Excel / PPT'}
           </button>
         </div>
       )}

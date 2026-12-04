@@ -4,6 +4,7 @@ import {
   FileSpreadsheet,
   FileText,
   Paperclip,
+  Presentation,
   Trash2,
   X
 } from 'lucide-react';
@@ -260,7 +261,7 @@ export function TaskModal({
             <div className="mb-1.5 flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                 <Paperclip className="h-3.5 w-3.5 text-slate-500" />
-                Task Documents (PDF / Excel / CSV)
+                Task Documents (PDF / Excel / CSV / PPT)
               </span>
               <span className="text-[11px] text-slate-400">Max 10 MB</span>
             </div>
@@ -280,7 +281,9 @@ export function TaskModal({
                 {pendingAttachments.length > 0 && (
                   <div className="space-y-1">
                     {pendingAttachments.map((att, idx) => {
-                      const isPdf = att.fileType === 'pdf';
+                      const ext = String(att.fileType || '').toLowerCase();
+                      const isPdf = ext === 'pdf';
+                      const isPpt = ext === 'ppt' || ext === 'pptx';
                       return (
                         <div
                           key={`${att.publicId}-${idx}`}
@@ -289,6 +292,8 @@ export function TaskModal({
                           <div className="flex min-w-0 items-center gap-1.5">
                             {isPdf ? (
                               <FileText className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                            ) : isPpt ? (
+                              <Presentation className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                             ) : (
                               <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                             )}
@@ -339,7 +344,7 @@ export function TaskModal({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".pdf,.xlsx,.xls,.csv"
+                  accept=".pdf,.xlsx,.xls,.csv,.ppt,.pptx"
                   onChange={handlePendingFileChange}
                   className="hidden"
                 />
@@ -352,7 +357,7 @@ export function TaskModal({
                   <Paperclip className="h-3.5 w-3.5" />
                   {uploadProgress !== null
                     ? `Uploading ${uploadProgress}%`
-                    : 'Attach PDF / Excel / CSV'}
+                    : 'Attach PDF / Excel / PPT'}
                 </button>
               </div>
             )}

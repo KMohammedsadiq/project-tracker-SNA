@@ -370,7 +370,7 @@ export function DashboardPage() {
                 </h2>
                 <p className="text-xs text-slate-500">
                   {isDeveloper
-                    ? 'Private developer workspace. Drag cards, update tasks, and attach PDF/Excel files per task.'
+                    ? 'Private developer workspace. Drag cards, update tasks, and attach PDF/Excel/PPT files per task.'
                     : 'Read-only live monitoring across all developers. Updated items pulse blue automatically.'}
                 </p>
               </div>
