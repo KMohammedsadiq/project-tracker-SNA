@@ -1,4 +1,13 @@
-import { AlertTriangle, FolderKanban, Layers, Pencil, User } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  FolderKanban,
+  Layers,
+  Pencil,
+  User
+} from 'lucide-react';
 import { PROJECT_STATUS_META } from '../constants/taskOptions.js';
 
 export function ProjectSidebar({
@@ -10,19 +19,76 @@ export function ProjectSidebar({
   isDeveloper,
   onEditProject
 }) {
+  const listRef = useRef(null);
+  const [scrollState, setScrollState] = useState({
+    canUp: false,
+    canDown: false
+  });
+
+  const updateScrollState = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const canUp = el.scrollTop > 2;
+    const canDown = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+    setScrollState((prev) =>
+      prev.canUp === canUp && prev.canDown === canDown
+        ? prev
+        : { canUp, canDown }
+    );
+  }, []);
+
+  useEffect(() => {
+    updateScrollState();
+    window.addEventListener('resize', updateScrollState);
+    return () => window.removeEventListener('resize', updateScrollState);
+  }, [projects, updateScrollState]);
+
+  const scrollByAmount = (delta) => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollBy({ top: delta, behavior: 'smooth' });
+  };
+
   return (
     <aside className="hidden w-64 shrink-0 lg:block">
-      <div className="sticky top-20 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
-        <div className="mb-2 flex items-center justify-between px-2 py-1">
-          <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-            Projects
-          </span>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-            {projects.length}
-          </span>
+      <div className="sticky top-20 flex max-h-[calc(100vh-6.5rem)] flex-col rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+        <div className="mb-2 flex shrink-0 items-center justify-between px-2 py-1">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+              Projects
+            </span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+              {projects.length}
+            </span>
+          </div>
+
+          {(scrollState.canUp || scrollState.canDown) && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => scrollByAmount(-180)}
+                disabled={!scrollState.canUp}
+                title="Scroll projects up"
+                aria-label="Scroll projects up"
+                className="rounded p-0.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <ChevronUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollByAmount(180)}
+                disabled={!scrollState.canDown}
+                title="Scroll projects down"
+                aria-label="Scroll projects down"
+                className="rounded p-0.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
-        <nav className="space-y-1">
+        <div className="shrink-0">
           <button
             type="button"
             onClick={() => onSelectProject('all')}
@@ -48,7 +114,13 @@ export function ProjectSidebar({
           </button>
 
           <div className="my-2 border-t border-slate-100" />
+        </div>
 
+        <nav
+          ref={listRef}
+          onScroll={updateScrollState}
+          className="sidebar-scroll min-h-0 flex-1 space-y-1 overflow-y-auto pr-1"
+        >
           {projects.length === 0 ? (
             <p className="px-2.5 py-3 text-xs text-slate-400">
               No projects yet.
