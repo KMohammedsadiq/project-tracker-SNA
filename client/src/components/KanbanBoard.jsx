@@ -1,6 +1,139 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { STATUS_META, TASK_STATUSES } from '../constants/taskOptions.js';
 import { TaskCard } from './TaskCard.jsx';
+
+function KanbanColumn({
+  status,
+  columnTasks,
+  allTasks,
+  isDeveloper,
+  showDeveloperBadge,
+  highlightedIds,
+  isDragTarget,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onStatusChange,
+  onEditTask,
+  onDeleteTask,
+  onSaveAttachment,
+  onDeleteAttachment,
+  onPreviewPdf
+}) {
+  const meta = STATUS_META[status];
+  const listRef = useRef(null);
+  const [scrollState, setScrollState] = useState({
+    canUp: false,
+    canDown: false
+  });
+
+  const updateScrollState = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const canUp = el.scrollTop > 2;
+    const canDown = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+    setScrollState((prev) =>
+      prev.canUp === canUp && prev.canDown === canDown
+        ? prev
+        : { canUp, canDown }
+    );
+  }, []);
+
+  useEffect(() => {
+    updateScrollState();
+    window.addEventListener('resize', updateScrollState);
+    return () => window.removeEventListener('resize', updateScrollState);
+  }, [columnTasks, updateScrollState]);
+
+  const scrollByAmount = (delta) => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollBy({ top: delta, behavior: 'smooth' });
+  };
+
+  return (
+    <div
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={(e) => onDrop(e, allTasks)}
+      className={`flex min-h-[380px] max-h-[640px] flex-col rounded-xl border border-t-4 bg-slate-100/75 p-3 transition md:h-[max(380px,calc(100vh-20rem))] ${meta.headerAccent} ${
+        isDragTarget
+          ? 'border-blue-400 bg-blue-50/70 ring-2 ring-blue-200'
+          : 'border-slate-200'
+      }`}
+    >
+      <div className="mb-3 flex shrink-0 items-center justify-between px-1">
+        <div className="flex items-center gap-2">
+          <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+          <h2 className="text-xs font-semibold tracking-wide text-slate-700 uppercase">
+            {meta.label}
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {(scrollState.canUp || scrollState.canDown) && (
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => scrollByAmount(-220)}
+                disabled={!scrollState.canUp}
+                title={`Scroll ${meta.label} up`}
+                aria-label={`Scroll ${meta.label} up`}
+                className="rounded p-0.5 text-slate-500 transition hover:bg-white hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <ChevronUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollByAmount(220)}
+                disabled={!scrollState.canDown}
+                title={`Scroll ${meta.label} down`}
+                aria-label={`Scroll ${meta.label} down`}
+                className="rounded p-0.5 text-slate-500 transition hover:bg-white hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 shadow-2xs tabular-nums">
+            {columnTasks.length}
+          </span>
+        </div>
+      </div>
+
+      <div
+        ref={listRef}
+        onScroll={updateScrollState}
+        className="sidebar-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1"
+      >
+        {columnTasks.length === 0 ? (
+          <div className="flex h-full min-h-[260px] items-center justify-center rounded-lg border border-dashed border-slate-300/80 p-6 text-center text-xs text-slate-400">
+            {isDeveloper
+              ? 'Drop a task here'
+              : `No ${status.toLowerCase()} tasks`}
+          </div>
+        ) : (
+          columnTasks.map((task) => (
+            <TaskCard
+              key={task._id}
+              task={task}
+              isDeveloper={isDeveloper}
+              showDeveloperBadge={showDeveloperBadge}
+              isHighlighted={highlightedIds.has(task._id)}
+              onStatusChange={onStatusChange}
+              onEdit={onEditTask}
+              onDelete={onDeleteTask}
+              onSaveAttachment={onSaveAttachment}
+              onDeleteAttachment={onDeleteAttachment}
+              onPreviewPdf={onPreviewPdf}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function KanbanBoard({
   tasks,
@@ -23,83 +156,47 @@ export function KanbanBoard({
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-      {TASK_STATUSES.map((status) => {
-        const meta = STATUS_META[status];
-        const columnTasks = grouped[status] || [];
-        const isDragTarget = dragOverColumn === status;
-
-        return (
-          <div
-            key={status}
-            onDragOver={(e) => {
-              if (!isDeveloper) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = 'move';
-              if (dragOverColumn !== status) {
-                setDragOverColumn(status);
-              }
-            }}
-            onDragLeave={() => {
-              if (dragOverColumn === status) {
-                setDragOverColumn(null);
-              }
-            }}
-            onDrop={(e) => {
-              if (!isDeveloper) return;
-              e.preventDefault();
+      {TASK_STATUSES.map((status) => (
+        <KanbanColumn
+          key={status}
+          status={status}
+          columnTasks={grouped[status] || []}
+          allTasks={tasks}
+          isDeveloper={isDeveloper}
+          showDeveloperBadge={showDeveloperBadge}
+          highlightedIds={highlightedIds}
+          isDragTarget={dragOverColumn === status}
+          onDragOver={(e) => {
+            if (!isDeveloper) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (dragOverColumn !== status) {
+              setDragOverColumn(status);
+            }
+          }}
+          onDragLeave={() => {
+            if (dragOverColumn === status) {
               setDragOverColumn(null);
-              const taskId = e.dataTransfer.getData('text/plain');
-              const draggedTask = tasks.find((t) => t._id === taskId);
-              if (draggedTask && draggedTask.status !== status) {
-                onStatusChange(draggedTask._id, status);
-              }
-            }}
-            className={`flex min-h-[380px] flex-col rounded-xl border border-t-4 bg-slate-100/75 p-3 transition ${meta.headerAccent} ${
-              isDragTarget
-                ? 'border-blue-400 bg-blue-50/70 ring-2 ring-blue-200'
-                : 'border-slate-200'
-            }`}
-          >
-            <div className="mb-3 flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
-                <h2 className="text-xs font-semibold tracking-wide text-slate-700 uppercase">
-                  {meta.label}
-                </h2>
-              </div>
-              <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 shadow-2xs tabular-nums">
-                {columnTasks.length}
-              </span>
-            </div>
-
-            <div className="flex flex-1 flex-col gap-2.5">
-              {columnTasks.length === 0 ? (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-300/80 p-6 text-center text-xs text-slate-400">
-                  {isDeveloper
-                    ? 'Drop a task here'
-                    : `No ${status.toLowerCase()} tasks`}
-                </div>
-              ) : (
-                columnTasks.map((task) => (
-                  <TaskCard
-                    key={task._id}
-                    task={task}
-                    isDeveloper={isDeveloper}
-                    showDeveloperBadge={showDeveloperBadge}
-                    isHighlighted={highlightedIds.has(task._id)}
-                    onStatusChange={onStatusChange}
-                    onEdit={onEditTask}
-                    onDelete={onDeleteTask}
-                    onSaveAttachment={onSaveAttachment}
-                    onDeleteAttachment={onDeleteAttachment}
-                    onPreviewPdf={onPreviewPdf}
-                  />
-                ))
-              )}
-            </div>
-          </div>
-        );
-      })}
+            }
+          }}
+          onDrop={(e, all) => {
+            if (!isDeveloper) return;
+            e.preventDefault();
+            setDragOverColumn(null);
+            const taskId = e.dataTransfer.getData('text/plain');
+            const draggedTask = all.find((t) => t._id === taskId);
+            if (draggedTask && draggedTask.status !== status) {
+              onStatusChange(draggedTask._id, status);
+            }
+          }}
+          onStatusChange={onStatusChange}
+          onEditTask={onEditTask}
+          onDeleteTask={onDeleteTask}
+          onSaveAttachment={onSaveAttachment}
+          onDeleteAttachment={onDeleteAttachment}
+          onPreviewPdf={onPreviewPdf}
+        />
+      ))}
     </div>
   );
 }
