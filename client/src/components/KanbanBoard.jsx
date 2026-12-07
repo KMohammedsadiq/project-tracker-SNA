@@ -17,6 +17,7 @@ function KanbanColumn({
   onStatusChange,
   onEditTask,
   onDeleteTask,
+  onOpenDetails,
   onSaveAttachment,
   onDeleteAttachment,
   onPreviewPdf
@@ -57,16 +58,16 @@ function KanbanColumn({
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={(e) => onDrop(e, allTasks)}
-      className={`flex min-h-[380px] max-h-[640px] flex-col rounded-xl border border-t-4 bg-slate-100/75 p-3 transition md:h-[max(380px,calc(100vh-20rem))] ${meta.headerAccent} ${
+      className={`flex min-h-[380px] max-h-[660px] flex-col rounded-2xl border border-t-[3px] bg-slate-100/80 p-3 transition md:h-[max(380px,calc(100vh-19.5rem))] ${meta.headerAccent} ${
         isDragTarget
           ? 'border-blue-400 bg-blue-50/70 ring-2 ring-blue-200'
-          : 'border-slate-200'
+          : 'border-slate-200/85'
       }`}
     >
       <div className="mb-3 flex shrink-0 items-center justify-between px-1">
         <div className="flex items-center gap-2">
           <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
-          <h2 className="text-xs font-semibold tracking-wide text-slate-700 uppercase">
+          <h2 className="text-[11px] font-bold tracking-wider text-slate-700 uppercase">
             {meta.label}
           </h2>
         </div>
@@ -80,7 +81,7 @@ function KanbanColumn({
                 disabled={!scrollState.canUp}
                 title={`Scroll ${meta.label} up`}
                 aria-label={`Scroll ${meta.label} up`}
-                className="rounded p-0.5 text-slate-500 transition hover:bg-white hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30"
+                className="rounded-md p-0.5 text-slate-500 transition hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 <ChevronUp className="h-3.5 w-3.5" />
               </button>
@@ -90,13 +91,13 @@ function KanbanColumn({
                 disabled={!scrollState.canDown}
                 title={`Scroll ${meta.label} down`}
                 aria-label={`Scroll ${meta.label} down`}
-                className="rounded p-0.5 text-slate-500 transition hover:bg-white hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30"
+                className="rounded-md p-0.5 text-slate-500 transition hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 <ChevronDown className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
-          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 shadow-2xs tabular-nums">
+          <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200/80 tabular-nums">
             {columnTasks.length}
           </span>
         </div>
@@ -108,9 +109,9 @@ function KanbanColumn({
         className="sidebar-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1"
       >
         {columnTasks.length === 0 ? (
-          <div className="flex h-full min-h-[260px] items-center justify-center rounded-lg border border-dashed border-slate-300/80 p-6 text-center text-xs text-slate-400">
+          <div className="flex h-full min-h-[260px] items-center justify-center rounded-xl border border-dashed border-slate-300/80 bg-white/40 p-6 text-center text-xs font-medium text-slate-400">
             {isDeveloper
-              ? 'Drop a task here'
+              ? 'Drop a task card here'
               : `No ${status.toLowerCase()} tasks`}
           </div>
         ) : (
@@ -124,6 +125,7 @@ function KanbanColumn({
               onStatusChange={onStatusChange}
               onEdit={onEditTask}
               onDelete={onDeleteTask}
+              onOpenDetails={onOpenDetails}
               onSaveAttachment={onSaveAttachment}
               onDeleteAttachment={onDeleteAttachment}
               onPreviewPdf={onPreviewPdf}
@@ -143,6 +145,7 @@ export function KanbanBoard({
   onStatusChange,
   onEditTask,
   onDeleteTask,
+  onOpenDetails,
   onSaveAttachment,
   onDeleteAttachment,
   onPreviewPdf
@@ -192,6 +195,7 @@ export function KanbanBoard({
           onStatusChange={onStatusChange}
           onEditTask={onEditTask}
           onDeleteTask={onDeleteTask}
+          onOpenDetails={onOpenDetails}
           onSaveAttachment={onSaveAttachment}
           onDeleteAttachment={onDeleteAttachment}
           onPreviewPdf={onPreviewPdf}

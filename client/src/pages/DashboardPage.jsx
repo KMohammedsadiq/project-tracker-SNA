@@ -28,6 +28,7 @@ import { KpiSummaryBar } from '../components/KpiSummaryBar.jsx';
 import { PdfPreviewModal } from '../components/PdfPreviewModal.jsx';
 import { ProjectModal } from '../components/ProjectModal.jsx';
 import { ProjectSidebar } from '../components/ProjectSidebar.jsx';
+import { TaskDetailDrawer } from '../components/TaskDetailDrawer.jsx';
 import { TaskModal } from '../components/TaskModal.jsx';
 import { TaskTable } from '../components/TaskTable.jsx';
 import { TopBar } from '../components/TopBar.jsx';
@@ -35,8 +36,10 @@ import { PROJECT_STATUSES, PROJECT_STATUS_META } from '../constants/taskOptions.
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUpdatedTaskHighlights } from '../hooks/useUpdatedTaskHighlights.js';
 import { exportTasksToCsv } from '../utils/csvExport.js';
+import { isTaskOverdue } from '../utils/formatters.js';
 
 const POLL_INTERVAL_MS = 3000;
+const PRIORITY_RANK = { High: 0, Medium: 1, Low: 2 };
 
 export function DashboardPage() {
   const { user, logout } = useAuth();
@@ -53,11 +56,14 @@ export function DashboardPage() {
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [sortBy, setSortBy] = useState('updated');
 
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
+  const [drawerTaskId, setDrawerTaskId] = useState(null);
   const [modalError, setModalError] = useState('');
   const [previewAttachment, setPreviewAttachment] = useState(null);
   const [adminError, setAdminError] = useState('');
@@ -127,12 +133,38 @@ export function DashboardPage() {
   });
 
   const projects = projectsQuery.data || [];
-  const tasks = tasksQuery.data || [];
+  const rawTasks = tasksQuery.data || [];
   const developers = developersQuery.data || [];
   const adminUsers = adminUsersQuery.data || [];
 
-  const scopeKey = `${developerScope}|${selectedProjectId}|${statusFilter}|${priorityFilter}|${search}`;
-  const highlightedIds = useUpdatedTaskHighlights(tasks, scopeKey);
+  const visibleTasks = useMemo(() => {
+    const filtered = overdueOnly
+      ? rawTasks.filter((task) => isTaskOverdue(task.dueDate, task.status))
+      : rawTasks;
+
+    const sorted = [...filtered];
+    if (sortBy === 'priority') {
+      sorted.sort(
+        (a, b) =>
+          (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9)
+      );
+    } else if (sortBy === 'dueDate') {
+      sorted.sort((a, b) => {
+        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return a.dueDate.localeCompare(b.dueDate);
+      });
+    } else if (sortBy === 'key') {
+      sorted.sort((a, b) => a.key.localeCompare(b.key));
+    } else {
+      sorted.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    }
+    return sorted;
+  }, [rawTasks, overdueOnly, sortBy]);
+
+  const scopeKey = `${developerScope}|${selectedProjectId}|${statusFilter}|${priorityFilter}|${search}|${overdueOnly}|${sortBy}`;
+  const highlightedIds = useUpdatedTaskHighlights(visibleTasks, scopeKey);
 
   const totalProjectTasks = useMemo(
     () => projects.reduce((sum, proj) => sum + (proj.taskCount || 0), 0),
@@ -143,6 +175,11 @@ export function DashboardPage() {
     () => projects.find((p) => p._id === selectedProjectId) || null,
     [projects, selectedProjectId]
   );
+
+  const liveDrawerTask = useMemo(() => {
+    if (!drawerTaskId) return null;
+    return rawTasks.find((t) => t._id === drawerTaskId) || null;
+  }, [drawerTaskId, rawTasks]);
 
   const invalidateDashboard = () => {
     queryClient.invalidateQueries({ queryKey: ['projects'] });
@@ -222,8 +259,8 @@ export function DashboardPage() {
 
   const liveEditingTask = useMemo(() => {
     if (!editingTask) return null;
-    return tasks.find((t) => t._id === editingTask._id) || editingTask;
-  }, [editingTask, tasks]);
+    return rawTasks.find((t) => t._id === editingTask._id) || editingTask;
+  }, [editingTask, rawTasks]);
 
   const handleAdminRoleChange = async (targetUserId, nextRole) => {
     setAdminError('');
@@ -264,6 +301,9 @@ export function DashboardPage() {
   const handleDeleteTask = (task) => {
     if (!isDeveloper) return;
     if (window.confirm(`Delete task ${task.key} ("${task.title}")?`)) {
+      if (drawerTaskId === task._id) {
+        setDrawerTaskId(null);
+      }
       deleteTaskMutation.mutate(task._id);
     }
   };
@@ -310,7 +350,7 @@ export function DashboardPage() {
   const showUsersTab = isAdmin && adminTab === 'users';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[#f4f6fa] text-slate-900">
       <TopBar
         user={user}
         adminTab={adminTab}
@@ -331,7 +371,7 @@ export function DashboardPage() {
       />
 
       {showUsersTab ? (
-        <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
+        <main className="mx-auto max-w-[1640px] px-4 py-6 sm:px-6">
           <AdminUsersPanel
             users={adminUsers}
             currentUserId={user?.userId}
@@ -343,7 +383,7 @@ export function DashboardPage() {
           />
         </main>
       ) : (
-        <main className="mx-auto flex max-w-[1600px] gap-6 px-4 py-6 sm:px-6">
+        <main className="mx-auto flex max-w-[1640px] gap-6 px-4 py-6 sm:px-6">
           <ProjectSidebar
             projects={projects}
             selectedProjectId={selectedProjectId}
@@ -361,17 +401,17 @@ export function DashboardPage() {
           <div className="min-w-0 flex-1 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+                <h2 className="text-xl font-bold tracking-tight text-slate-900">
                   {selectedProject
                     ? `${selectedProject.code} — ${selectedProject.name}`
                     : isDeveloper
                       ? 'My Projects Overview'
                       : 'Team Projects Overview'}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-500">
                   {isDeveloper
-                    ? 'Private developer workspace. Drag cards, update tasks, and attach PDF/Excel/PPT files per task.'
-                    : 'Read-only live monitoring across all developers. Updated items pulse blue automatically.'}
+                    ? 'Private workspace — click any task title to inspect full notes, links, and deliverables.'
+                    : 'Read-only live monitoring across all developers. Updated cards pulse blue automatically.'}
                 </p>
               </div>
 
@@ -385,7 +425,7 @@ export function DashboardPage() {
                         onChange={(e) =>
                           handleProjectStatusChange(selectedProject._id, e.target.value)
                         }
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold focus:outline-none ${
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-semibold focus:outline-none ${
                           PROJECT_STATUS_META[selectedProject.status] ||
                           PROJECT_STATUS_META.Active
                         }`}
@@ -403,7 +443,7 @@ export function DashboardPage() {
                           setEditingProject(selectedProject);
                           setProjectModalOpen(true);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-xs hover:bg-slate-50"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
                       >
                         <Pencil className="h-3.5 w-3.5 text-slate-500" />
                         Edit Project
@@ -411,7 +451,7 @@ export function DashboardPage() {
                     </>
                   ) : (
                     <span
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                      className={`rounded-xl border px-3 py-1 text-xs font-semibold ${
                         PROJECT_STATUS_META[selectedProject.status] ||
                         PROJECT_STATUS_META.Active
                       }`}
@@ -451,13 +491,17 @@ export function DashboardPage() {
               onPriorityFilterChange={setPriorityFilter}
               statusFilter={statusFilter}
               onStatusFilterChange={setStatusFilter}
+              overdueOnly={overdueOnly}
+              onOverdueOnlyChange={setOverdueOnly}
+              sortBy={sortBy}
+              onSortByChange={setSortBy}
               displayMode={displayMode}
               onDisplayModeChange={setDisplayMode}
               canManage={isDeveloper}
-              taskCount={tasks.length}
+              taskCount={visibleTasks.length}
               onExportCsv={() =>
                 exportTasksToCsv(
-                  tasks,
+                  visibleTasks,
                   selectedProject ? selectedProject.code : 'all-projects'
                 )
               }
@@ -468,13 +512,13 @@ export function DashboardPage() {
                 {[0, 1, 2, 3].map((col) => (
                   <div
                     key={col}
-                    className="h-72 animate-pulse rounded-xl border border-slate-200 bg-slate-200/60"
+                    className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-slate-200/60"
                   />
                 ))}
               </div>
             ) : displayMode === 'board' ? (
               <KanbanBoard
-                tasks={tasks}
+                tasks={visibleTasks}
                 isDeveloper={isDeveloper}
                 showDeveloperBadge={isManagerOrAdmin}
                 highlightedIds={highlightedIds}
@@ -485,13 +529,14 @@ export function DashboardPage() {
                   setTaskModalOpen(true);
                 }}
                 onDeleteTask={handleDeleteTask}
+                onOpenDetails={(task) => setDrawerTaskId(task._id)}
                 onSaveAttachment={handleSaveTaskAttachment}
                 onDeleteAttachment={handleDeleteTaskAttachment}
                 onPreviewPdf={setPreviewAttachment}
               />
             ) : (
               <TaskTable
-                tasks={tasks}
+                tasks={visibleTasks}
                 isDeveloper={isDeveloper}
                 showDeveloperBadge={isManagerOrAdmin}
                 highlightedIds={highlightedIds}
@@ -502,6 +547,7 @@ export function DashboardPage() {
                   setTaskModalOpen(true);
                 }}
                 onDeleteTask={handleDeleteTask}
+                onOpenDetails={(task) => setDrawerTaskId(task._id)}
                 onSaveAttachment={handleSaveTaskAttachment}
                 onDeleteAttachment={handleDeleteTaskAttachment}
                 onPreviewPdf={setPreviewAttachment}
@@ -547,6 +593,23 @@ export function DashboardPage() {
           />
         </>
       )}
+
+      <TaskDetailDrawer
+        task={liveDrawerTask}
+        isDeveloper={isDeveloper}
+        showDeveloperBadge={isManagerOrAdmin}
+        onClose={() => setDrawerTaskId(null)}
+        onStatusChange={handleStatusChange}
+        onEdit={(task) => {
+          setModalError('');
+          setEditingTask(task);
+          setTaskModalOpen(true);
+        }}
+        onDelete={handleDeleteTask}
+        onSaveAttachment={handleSaveTaskAttachment}
+        onDeleteAttachment={handleDeleteTaskAttachment}
+        onPreviewPdf={setPreviewAttachment}
+      />
 
       <PdfPreviewModal
         attachment={previewAttachment}

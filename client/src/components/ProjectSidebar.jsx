@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
@@ -6,9 +6,11 @@ import {
   FolderKanban,
   Layers,
   Pencil,
-  User
+  Search,
+  X
 } from 'lucide-react';
 import { PROJECT_STATUS_META } from '../constants/taskOptions.js';
+import { getInitials } from '../utils/formatters.js';
 
 export function ProjectSidebar({
   projects,
@@ -20,10 +22,22 @@ export function ProjectSidebar({
   onEditProject
 }) {
   const listRef = useRef(null);
+  const [projectSearch, setProjectSearch] = useState('');
   const [scrollState, setScrollState] = useState({
     canUp: false,
     canDown: false
   });
+
+  const filteredProjects = useMemo(() => {
+    const term = projectSearch.trim().toLowerCase();
+    if (!term) return projects;
+    return projects.filter(
+      (p) =>
+        p.name.toLowerCase().includes(term) ||
+        p.code.toLowerCase().includes(term) ||
+        (p.createdByName || '').toLowerCase().includes(term)
+    );
+  }, [projects, projectSearch]);
 
   const updateScrollState = useCallback(() => {
     const el = listRef.current;
@@ -41,7 +55,7 @@ export function ProjectSidebar({
     updateScrollState();
     window.addEventListener('resize', updateScrollState);
     return () => window.removeEventListener('resize', updateScrollState);
-  }, [projects, updateScrollState]);
+  }, [filteredProjects, updateScrollState]);
 
   const scrollByAmount = (delta) => {
     const el = listRef.current;
@@ -50,27 +64,27 @@ export function ProjectSidebar({
   };
 
   return (
-    <aside className="hidden w-64 shrink-0 lg:block">
-      <div className="sticky top-20 flex max-h-[calc(100vh-6.5rem)] flex-col rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
-        <div className="mb-2 flex shrink-0 items-center justify-between px-2 py-1">
+    <aside className="hidden w-68 shrink-0 lg:block">
+      <div className="sticky top-[72px] flex max-h-[calc(100vh-5.75rem)] flex-col rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm shadow-slate-200/50">
+        <div className="mb-2.5 flex shrink-0 items-center justify-between px-1.5">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+            <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
               Projects
             </span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums">
               {projects.length}
             </span>
           </div>
 
           {(scrollState.canUp || scrollState.canDown) && (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5">
               <button
                 type="button"
                 onClick={() => scrollByAmount(-180)}
                 disabled={!scrollState.canUp}
                 title="Scroll projects up"
                 aria-label="Scroll projects up"
-                className="rounded p-0.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30"
+                className="rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 <ChevronUp className="h-3.5 w-3.5" />
               </button>
@@ -80,7 +94,7 @@ export function ProjectSidebar({
                 disabled={!scrollState.canDown}
                 title="Scroll projects down"
                 aria-label="Scroll projects down"
-                className="rounded p-0.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30"
+                className="rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 <ChevronDown className="h-3.5 w-3.5" />
               </button>
@@ -88,14 +102,14 @@ export function ProjectSidebar({
           )}
         </div>
 
-        <div className="shrink-0">
+        <div className="shrink-0 space-y-2">
           <button
             type="button"
             onClick={() => onSelectProject('all')}
-            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm transition ${
+            className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] transition ${
               selectedProjectId === 'all'
-                ? 'bg-blue-50 font-medium text-blue-700'
-                : 'text-slate-700 hover:bg-slate-50'
+                ? 'bg-blue-50/90 font-semibold text-blue-700 ring-1 ring-blue-200/80'
+                : 'font-medium text-slate-700 hover:bg-slate-50'
             }`}
           >
             <span className="flex items-center gap-2.5 truncate">
@@ -103,9 +117,9 @@ export function ProjectSidebar({
               <span className="truncate">All Projects</span>
             </span>
             <span
-              className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
+              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                 selectedProjectId === 'all'
-                  ? 'bg-blue-100 text-blue-700'
+                  ? 'bg-blue-600 text-white'
                   : 'bg-slate-100 text-slate-600'
               }`}
             >
@@ -113,21 +127,44 @@ export function ProjectSidebar({
             </span>
           </button>
 
-          <div className="my-2 border-t border-slate-100" />
+          {projects.length > 3 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={projectSearch}
+                onChange={(e) => setProjectSearch(e.target.value)}
+                placeholder="Filter projects..."
+                className="w-full rounded-lg border border-slate-200 bg-slate-50/80 py-1.5 pr-7 pl-8 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+              />
+              {projectSearch && (
+                <button
+                  type="button"
+                  onClick={() => setProjectSearch('')}
+                  aria-label="Clear project search"
+                  className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="border-t border-slate-100" />
         </div>
 
         <nav
           ref={listRef}
           onScroll={updateScrollState}
-          className="sidebar-scroll min-h-0 flex-1 space-y-1 overflow-y-auto pr-1"
+          className="sidebar-scroll mt-2 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1"
         >
-          {projects.length === 0 ? (
-            <p className="px-2.5 py-3 text-xs text-slate-400">
-              No projects yet.
+          {filteredProjects.length === 0 ? (
+            <p className="px-2.5 py-4 text-center text-xs text-slate-400">
+              {projects.length === 0 ? 'No projects yet.' : 'No matching projects.'}
             </p>
           ) : null}
 
-          {projects.map((project) => {
+          {filteredProjects.map((project) => {
             const isSelected = selectedProjectId === project._id;
             const statusClass =
               PROJECT_STATUS_META[project.status] || PROJECT_STATUS_META.Active;
@@ -144,9 +181,9 @@ export function ProjectSidebar({
                     onSelectProject(project._id);
                   }
                 }}
-                className={`group flex w-full cursor-pointer flex-col gap-1.5 rounded-lg px-2.5 py-2 text-left transition ${
+                className={`group flex w-full cursor-pointer flex-col gap-1.5 rounded-xl px-2.5 py-2.5 text-left transition ${
                   isSelected
-                    ? 'bg-blue-50 text-blue-700'
+                    ? 'bg-blue-50/90 text-blue-800 ring-1 ring-blue-200/80'
                     : 'text-slate-700 hover:bg-slate-50'
                 }`}
               >
@@ -159,7 +196,7 @@ export function ProjectSidebar({
                           : 'text-slate-400 group-hover:text-slate-600'
                       }`}
                     />
-                    <span className="truncate text-sm font-medium">
+                    <span className="truncate text-[13px] font-semibold">
                       {project.name}
                     </span>
                   </span>
@@ -174,15 +211,15 @@ export function ProjectSidebar({
                         }}
                         title={`Edit ${project.name}`}
                         aria-label={`Edit ${project.name}`}
-                        className="rounded p-1 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-white hover:text-slate-700"
+                        className="rounded-md p-1 text-slate-400 opacity-0 transition group-hover:opacity-100 hover:bg-white hover:text-slate-700"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
                     )}
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-wide ${
+                      className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wide ${
                         isSelected
-                          ? 'bg-blue-100 text-blue-800'
+                          ? 'bg-blue-600 text-white'
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
@@ -192,9 +229,11 @@ export function ProjectSidebar({
                 </div>
 
                 {showDeveloperBadge && project.createdByName && (
-                  <div className="pl-6">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
-                      <User className="h-2.5 w-2.5" />
+                  <div className="flex items-center gap-1.5 pl-6">
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-indigo-100 text-[9px] font-bold text-indigo-700">
+                      {getInitials(project.createdByName)}
+                    </span>
+                    <span className="truncate text-[11px] font-medium text-slate-500">
                       {project.createdByName}
                     </span>
                   </div>
@@ -202,7 +241,7 @@ export function ProjectSidebar({
 
                 <div className="flex items-center justify-between pl-6 text-[11px]">
                   <span
-                    className={`rounded border px-1.5 py-0.2 font-medium ${statusClass}`}
+                    className={`rounded-md border px-1.5 py-0.2 text-[10px] font-semibold ${statusClass}`}
                   >
                     {project.status}
                   </span>
@@ -213,7 +252,9 @@ export function ProjectSidebar({
                         {project.blockedCount}
                       </span>
                     )}
-                    <span className="tabular-nums">{project.taskCount} tasks</span>
+                    <span className="text-[11px] font-medium tabular-nums">
+                      {project.taskCount} {project.taskCount === 1 ? 'task' : 'tasks'}
+                    </span>
                   </div>
                 </div>
               </div>
