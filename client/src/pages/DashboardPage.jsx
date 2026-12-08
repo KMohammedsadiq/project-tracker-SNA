@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import {
   useMutation,
@@ -22,6 +23,7 @@ import {
   updateUserStatus
 } from '../api/client.js';
 import { AdminUsersPanel } from '../components/AdminUsersPanel.jsx';
+import { AnalyticsDashboard } from '../components/AnalyticsDashboard.jsx';
 import { FilterToolbar } from '../components/FilterToolbar.jsx';
 import { KanbanBoard } from '../components/KanbanBoard.jsx';
 import { KpiSummaryBar } from '../components/KpiSummaryBar.jsx';
@@ -44,15 +46,23 @@ const PRIORITY_RANK = { High: 0, Medium: 1, Low: 2 };
 export function DashboardPage() {
   const { user, logout } = useAuth();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const isDeveloper = user?.role === 'developer';
   const isAdmin = user?.role === 'admin';
   const isManagerOrAdmin = user?.role === 'manager' || isAdmin;
 
+  const initialViewParam = searchParams.get('view');
+  const initialDisplayMode = ['board', 'table', 'analytics'].includes(initialViewParam)
+    ? initialViewParam
+    : 'board';
+  const initialProjectParam = searchParams.get('project') || 'all';
+  const initialTaskParam = searchParams.get('task') || null;
+
   const [adminTab, setAdminTab] = useState('monitoring');
-  const [displayMode, setDisplayMode] = useState('board');
+  const [displayMode, setDisplayMode] = useState(initialDisplayMode);
   const [selectedDeveloperId, setSelectedDeveloperId] = useState('all');
-  const [selectedProjectId, setSelectedProjectId] = useState('all');
+  const [selectedProjectId, setSelectedProjectId] = useState(initialProjectParam);
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -63,7 +73,56 @@ export function DashboardPage() {
   const [editingProject, setEditingProject] = useState(null);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
-  const [drawerTaskId, setDrawerTaskId] = useState(null);
+  const [drawerTaskId, setDrawerTaskId] = useState(initialTaskParam);
+
+  const syncUrlState = useCallback(
+    ({ nextProject, nextTask, nextView }) => {
+      const nextParams = new URLSearchParams(searchParams);
+      if (nextProject !== undefined) {
+        if (nextProject && nextProject !== 'all') {
+          nextParams.set('project', nextProject);
+        } else {
+          nextParams.delete('project');
+        }
+      }
+      if (nextTask !== undefined) {
+        if (nextTask) {
+          nextParams.set('task', nextTask);
+        } else {
+          nextParams.delete('task');
+        }
+      }
+      if (nextView !== undefined) {
+        if (nextView && nextView !== 'board') {
+          nextParams.set('view', nextView);
+        } else {
+          nextParams.delete('view');
+        }
+      }
+      setSearchParams(nextParams, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
+
+  const handleSelectProject = (projectId) => {
+    setSelectedProjectId(projectId);
+    syncUrlState({ nextProject: projectId });
+  };
+
+  const handleDisplayModeChange = (mode) => {
+    setDisplayMode(mode);
+    syncUrlState({ nextView: mode });
+  };
+
+  const handleOpenTaskDrawer = (taskId) => {
+    setDrawerTaskId(taskId);
+    syncUrlState({ nextTask: taskId });
+  };
+
+  const handleCloseTaskDrawer = () => {
+    setDrawerTaskId(null);
+    syncUrlState({ nextTask: null });
+  };
   const [modalError, setModalError] = useState('');
   const [previewAttachment, setPreviewAttachment] = useState(null);
   const [adminError, setAdminError] = useState('');
@@ -193,7 +252,7 @@ export function DashboardPage() {
       setModalError('');
       setProjectModalOpen(false);
       setEditingProject(null);
-      setSelectedProjectId(created._id);
+      handleSelectProject(created._id);
       invalidateDashboard();
     },
     onError: (err) => {
@@ -302,7 +361,7 @@ export function DashboardPage() {
     if (!isDeveloper) return;
     if (window.confirm(`Delete task ${task.key} ("${task.title}")?`)) {
       if (drawerTaskId === task._id) {
-        setDrawerTaskId(null);
+        handleCloseTaskDrawer();
       }
       deleteTaskMutation.mutate(task._id);
     }
@@ -387,7 +446,7 @@ export function DashboardPage() {
           <ProjectSidebar
             projects={projects}
             selectedProjectId={selectedProjectId}
-            onSelectProject={setSelectedProjectId}
+            onSelectProject={handleSelectProject}
             totalTaskCount={totalProjectTasks}
             showDeveloperBadge={isManagerOrAdmin}
             isDeveloper={isDeveloper}
@@ -477,13 +536,13 @@ export function DashboardPage() {
             <FilterToolbar
               projects={projects}
               selectedProjectId={selectedProjectId}
-              onSelectProject={setSelectedProjectId}
+              onSelectProject={handleSelectProject}
               showDeveloperFilter={isManagerOrAdmin}
               developers={developers}
               selectedDeveloperId={selectedDeveloperId}
               onSelectDeveloper={(devId) => {
                 setSelectedDeveloperId(devId);
-                setSelectedProjectId('all');
+                handleSelectProject('all');
               }}
               search={search}
               onSearchChange={setSearch}
@@ -496,7 +555,7 @@ export function DashboardPage() {
               sortBy={sortBy}
               onSortByChange={setSortBy}
               displayMode={displayMode}
-              onDisplayModeChange={setDisplayMode}
+              onDisplayModeChange={handleDisplayModeChange}
               canManage={isDeveloper}
               taskCount={visibleTasks.length}
               onExportCsv={() =>
@@ -516,6 +575,42 @@ export function DashboardPage() {
                   />
                 ))}
               </div>
+            ) : displayMode === 'analytics' ? (
+              <AnalyticsDashboard
+                projects={projects}
+                tasks={visibleTasks}
+                developers={developers}
+                selectedProjectId={selectedProjectId}
+                showDeveloperBadge={isManagerOrAdmin}
+                onOpenProject={(projectId, targetView = 'board') => {
+                  setSelectedProjectId(projectId);
+                  setDisplayMode(targetView);
+                  syncUrlState({ nextProject: projectId, nextView: targetView });
+                }}
+                onOpenTask={(taskId) => handleOpenTaskDrawer(taskId)}
+                onFilterByStatus={(status) => {
+                  setStatusFilter(status);
+                  setDisplayMode('board');
+                  syncUrlState({ nextView: 'board' });
+                }}
+                onFilterByPriority={(priority) => {
+                  setPriorityFilter(priority);
+                  setDisplayMode('board');
+                  syncUrlState({ nextView: 'board' });
+                }}
+                onFilterOverdue={() => {
+                  setOverdueOnly(true);
+                  setDisplayMode('table');
+                  syncUrlState({ nextView: 'table' });
+                }}
+                onFilterByDeveloper={(devId) => {
+                  setSelectedDeveloperId(devId);
+                  setSelectedProjectId('all');
+                  setDisplayMode('board');
+                  syncUrlState({ nextProject: 'all', nextView: 'board' });
+                }}
+                onResetToAllProjects={() => handleSelectProject('all')}
+              />
             ) : displayMode === 'board' ? (
               <KanbanBoard
                 tasks={visibleTasks}
@@ -529,7 +624,7 @@ export function DashboardPage() {
                   setTaskModalOpen(true);
                 }}
                 onDeleteTask={handleDeleteTask}
-                onOpenDetails={(task) => setDrawerTaskId(task._id)}
+                onOpenDetails={(task) => handleOpenTaskDrawer(task._id)}
                 onSaveAttachment={handleSaveTaskAttachment}
                 onDeleteAttachment={handleDeleteTaskAttachment}
                 onPreviewPdf={setPreviewAttachment}
@@ -547,7 +642,7 @@ export function DashboardPage() {
                   setTaskModalOpen(true);
                 }}
                 onDeleteTask={handleDeleteTask}
-                onOpenDetails={(task) => setDrawerTaskId(task._id)}
+                onOpenDetails={(task) => handleOpenTaskDrawer(task._id)}
                 onSaveAttachment={handleSaveTaskAttachment}
                 onDeleteAttachment={handleDeleteTaskAttachment}
                 onPreviewPdf={setPreviewAttachment}
@@ -598,7 +693,7 @@ export function DashboardPage() {
         task={liveDrawerTask}
         isDeveloper={isDeveloper}
         showDeveloperBadge={isManagerOrAdmin}
-        onClose={() => setDrawerTaskId(null)}
+        onClose={handleCloseTaskDrawer}
         onStatusChange={handleStatusChange}
         onEdit={(task) => {
           setModalError('');

@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import {
   AlertOctagon,
   Calendar,
+  Check,
   Clock,
   ExternalLink,
   FolderKanban,
@@ -35,7 +37,22 @@ export function TaskDetailDrawer({
   onDeleteAttachment,
   onPreviewPdf
 }) {
+  const [copiedLink, setCopiedLink] = useState(false);
+
   if (!task) return null;
+
+  const handleCopyTaskLink = async () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('project');
+    url.searchParams.set('task', task._id);
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      setCopiedLink(false);
+    }
+  };
 
   const priorityStyle = PRIORITY_META[task.priority] || PRIORITY_META.Medium;
   const statusStyle = STATUS_META[task.status] || STATUS_META['To Do'];
@@ -65,6 +82,23 @@ export function TaskDetailDrawer({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleCopyTaskLink}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="text-emerald-700">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Link2 className="h-3.5 w-3.5" />
+                  <span>Copy Link</span>
+                </>
+              )}
+            </button>
             {isDeveloper && (
               <>
                 <button

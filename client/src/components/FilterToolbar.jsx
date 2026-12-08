@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   ArrowUpDown,
+  BarChart3,
   Download,
   LayoutGrid,
   Search,
@@ -213,6 +214,18 @@ export function FilterToolbar({
           >
             <Table2 className="h-3.5 w-3.5" />
             Table
+          </button>
+          <button
+            type="button"
+            onClick={() => onDisplayModeChange('analytics')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition ${
+              displayMode === 'analytics'
+                ? 'bg-white text-blue-700 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            Analytics
           </button>
         </div>
       </div>
