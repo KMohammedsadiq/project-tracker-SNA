@@ -4,6 +4,7 @@ import {
   LogOut,
   MonitorCheck,
   Plus,
+  Radio,
   RefreshCw,
   Users
 } from 'lucide-react';
@@ -25,6 +26,9 @@ export function TopBar({
   user,
   adminTab,
   onAdminTabChange,
+  isLiveSync,
+  onToggleLiveSync,
+  onManualSync,
   lastSyncedAt,
   isFetching,
   onOpenNewProject,
@@ -68,18 +72,57 @@ export function TopBar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2 rounded-full border border-emerald-200/80 bg-emerald-50/70 px-3 py-1.5 text-xs">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-            </span>
-            <span className="font-semibold text-emerald-700">Live</span>
-            <span className="text-emerald-200">|</span>
-            <span className="tabular-nums text-[11px] font-medium text-slate-600">
-              Synced {formatSyncTimestamp(lastSyncedAt)}
-            </span>
-            {isFetching && (
-              <RefreshCw className="h-3 w-3 animate-spin text-emerald-600" />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onToggleLiveSync}
+              aria-pressed={isLiveSync}
+              title={
+                isLiveSync
+                  ? 'Live Sync is active (every 3s). Click to switch to normal mode.'
+                  : 'Click to turn on Live Sync (auto-refresh every 3s).'
+              }
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition ${
+                isLiveSync
+                  ? 'border-emerald-200/90 bg-emerald-50/80 text-emerald-700 hover:bg-emerald-100/70'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700'
+              }`}
+            >
+              {isLiveSync ? (
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                </span>
+              ) : (
+                <Radio className="h-3.5 w-3.5 text-slate-400" />
+              )}
+              <span className="font-semibold">
+                {isLiveSync ? 'Live' : 'Sync'}
+              </span>
+              <span className={isLiveSync ? 'text-emerald-200' : 'text-slate-300'}>
+                |
+              </span>
+              <span className="tabular-nums text-[11px] font-medium text-slate-600">
+                {formatSyncTimestamp(lastSyncedAt)}
+              </span>
+              {isLiveSync && isFetching && (
+                <RefreshCw className="h-3 w-3 animate-spin text-emerald-600" />
+              )}
+            </button>
+
+            {!isLiveSync && (
+              <button
+                type="button"
+                onClick={onManualSync}
+                disabled={isFetching}
+                title="Refresh once now"
+                aria-label="Refresh once now"
+                className="rounded-full border border-slate-200 bg-white p-1.5 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin text-blue-600' : ''}`}
+                />
+              </button>
             )}
           </div>
 

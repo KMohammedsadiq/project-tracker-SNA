@@ -60,6 +60,7 @@ export function DashboardPage() {
   const initialTaskParam = searchParams.get('task') || null;
 
   const [adminTab, setAdminTab] = useState('monitoring');
+  const [isLiveSync, setIsLiveSync] = useState(false);
   const [displayMode, setDisplayMode] = useState(initialDisplayMode);
   const [selectedDeveloperId, setSelectedDeveloperId] = useState('all');
   const [selectedProjectId, setSelectedProjectId] = useState(initialProjectParam);
@@ -134,9 +135,9 @@ export function DashboardPage() {
     queryKey: ['projects', user?.userId, developerScope],
     queryFn: () =>
       fetchProjects(isManagerOrAdmin ? { developerId: selectedDeveloperId } : {}),
-    refetchInterval: POLL_INTERVAL_MS,
-    refetchIntervalInBackground: true,
-    refetchOnWindowFocus: true
+    refetchInterval: isLiveSync ? POLL_INTERVAL_MS : false,
+    refetchIntervalInBackground: isLiveSync,
+    refetchOnWindowFocus: isLiveSync
   });
 
   const tasksQuery = useQuery({
@@ -157,9 +158,9 @@ export function DashboardPage() {
         priority: priorityFilter,
         search
       }),
-    refetchInterval: POLL_INTERVAL_MS,
-    refetchIntervalInBackground: true,
-    refetchOnWindowFocus: true
+    refetchInterval: isLiveSync ? POLL_INTERVAL_MS : false,
+    refetchIntervalInBackground: isLiveSync,
+    refetchOnWindowFocus: isLiveSync
   });
 
   const summaryQuery = useQuery({
@@ -169,26 +170,26 @@ export function DashboardPage() {
         developerId: isManagerOrAdmin ? selectedDeveloperId : undefined,
         projectId: selectedProjectId
       }),
-    refetchInterval: POLL_INTERVAL_MS,
-    refetchIntervalInBackground: true,
-    refetchOnWindowFocus: true
+    refetchInterval: isLiveSync ? POLL_INTERVAL_MS : false,
+    refetchIntervalInBackground: isLiveSync,
+    refetchOnWindowFocus: isLiveSync
   });
 
   const developersQuery = useQuery({
     queryKey: ['developers', user?.userId],
     queryFn: fetchDevelopers,
     enabled: isManagerOrAdmin,
-    refetchInterval: POLL_INTERVAL_MS,
-    refetchIntervalInBackground: true,
-    refetchOnWindowFocus: true
+    refetchInterval: isLiveSync ? POLL_INTERVAL_MS : false,
+    refetchIntervalInBackground: isLiveSync,
+    refetchOnWindowFocus: isLiveSync
   });
 
   const adminUsersQuery = useQuery({
     queryKey: ['admin-users', user?.userId],
     queryFn: fetchAdminUsers,
     enabled: isAdmin && adminTab === 'users',
-    refetchInterval: POLL_INTERVAL_MS,
-    refetchOnWindowFocus: true
+    refetchInterval: isLiveSync ? POLL_INTERVAL_MS : false,
+    refetchOnWindowFocus: isLiveSync
   });
 
   const projects = projectsQuery.data || [];
@@ -391,6 +392,20 @@ export function DashboardPage() {
     });
   };
 
+  const handleToggleLiveSync = () => {
+    setIsLiveSync((prev) => {
+      const next = !prev;
+      if (next) {
+        queryClient.invalidateQueries();
+      }
+      return next;
+    });
+  };
+
+  const handleManualSync = () => {
+    queryClient.invalidateQueries();
+  };
+
   const lastSyncedAt = Math.max(
     projectsQuery.dataUpdatedAt || 0,
     tasksQuery.dataUpdatedAt || 0,
@@ -414,6 +429,9 @@ export function DashboardPage() {
         user={user}
         adminTab={adminTab}
         onAdminTabChange={setAdminTab}
+        isLiveSync={isLiveSync}
+        onToggleLiveSync={handleToggleLiveSync}
+        onManualSync={handleManualSync}
         lastSyncedAt={lastSyncedAt}
         isFetching={isFetching}
         onOpenNewProject={() => {
